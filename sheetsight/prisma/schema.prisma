@@ -1,0 +1,141 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ChartType {
+  BAR
+  LINE
+  PIE
+  SCATTER
+  AREA
+  HEATMAP
+  TABLE
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  name      String?
+  googleId  String?  @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  projects  Project[]
+}
+
+model Project {
+  id        String   @id @default(cuid())
+  name      String
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  dashboards Dashboard[]
+  datasets   Dataset[]
+}
+
+model Dataset {
+  id         String   @id @default(cuid())
+  projectId  String
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name       String
+  source     String   @default("csv")
+  columns    Json
+  rowCount   Int      @default(0)
+  fileKey    String?
+  sheetId    String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  dataRows DataRow[]
+}
+
+model DataRow {
+  id        String @id @default(cuid())
+  datasetId String
+  dataset   Dataset @relation(fields: [datasetId], references: [id], onDelete: Cascade)
+  rowIndex  Int
+  data      Json
+
+  @@unique([datasetId, rowIndex])
+}
+
+model Dashboard {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name      String
+  layout    Json     @default("[]")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  charts    Chart[]
+  filters   Filter[]
+  schedules Schedule[]
+}
+
+model Chart {
+  id          String    @id @default(cuid())
+  dashboardId String
+  dashboard   Dashboard @relation(fields: [dashboardId], references: [id], onDelete: Cascade)
+  datasetId   String
+  title       String
+  chartType   ChartType @default(BAR)
+  xField      String
+  yField      String
+  colorField  String?
+  options     Json      @default("{}")
+  position    Json      @default("{\"x\":0,\"y\":0,\"w\":6,\"h\":4}")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Filter {
+  id          String    @id @default(cuid())
+  dashboardId String
+  dashboard   Dashboard @relation(fields: [dashboardId], references: [id], onDelete: Cascade)
+  datasetId   String
+  field       String
+  type        String    @default("categorical")
+  value       Json      @default("null")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model AnalysisResult {
+  id          String   @id @default(cuid())
+  datasetId   String   @unique
+  status      String   @default("pending")
+  chartSuggestions Json @default("[]")
+  anomalies   Json     @default("[]")
+  summary     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model ExportJob {
+  id          String   @id @default(cuid())
+  dashboardId String
+  status      String   @default("pending")
+  fileKey     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Schedule {
+  id          String   @id @default(cuid())
+  dashboardId String
+  dashboard   Dashboard @relation(fields: [dashboardId], references: [id], onDelete: Cascade)
+  cron        String
+  enabled     Boolean  @default(true)
+  lastRunAt   DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
